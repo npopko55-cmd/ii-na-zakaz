@@ -47,26 +47,11 @@
   }
 
   /* ================= НАСТРОЙКИ (вписывает Никита) ================= */
-  // Ссылки: Telegram менеджера, оплата по тарифам, документы. Пустая строка — ссылки ещё нет:
-  // тарифы ведут к блоку «Как оплатить», менеджер — к блоку «Вопросы», оферта и политика в подвале скрыты.
-  // 22.10: публичные страницы Tribute сверены по названию и цене.
-  // Решение 22.10: медали не меняют цену. Для поздних ступеней ссылки ещё не предоставлены.
-  var LINKS = { manager: '', pay_base: 'https://web.tribute.tg/p/FEP', pay_pro: 'https://web.tribute.tg/p/H8u', pay_mentor: 'https://web.tribute.tg/p/H8w', pay_parts: 'https://aktivcredit.ru/ak/belyakov/', offer: 'offer.html', privacy: 'privacy.html' };   // 28.10: документы — свои страницы рядом с index.html
-  var SPECIAL_PAY = { pay_base: LINKS.pay_base, pay_pro: LINKS.pay_pro, pay_mentor: LINKS.pay_mentor };
+  // 11.12.2026: один курс «Про», 39 $ (475 000 сум). Оплата — через бота @uz_ai_school_bot (LEAD ниже).
+  var LINKS = { manager: '', offer: 'offer.html', privacy: 'privacy.html' };
   // Счётчики: номер Яндекс Метрики и/или id проекта Microsoft Clarity. Пусто — не подключаются.
   var ANALYTICS = { metrika: '', clarity: '' };
-  var installmentTariff = null;
-  var paymentReady = !!(LINKS.pay_base || LINKS.pay_pro || LINKS.pay_mentor);
   if (!LINKS.manager) $$('.help, .faq-ask').forEach(function (el) { el.hidden = true; });
-  function showPaymentAvailability() {
-    if (paymentReady) return;
-    var payIntro = $('[data-i18n="b15.sub"]');
-    if (payIntro) payIntro.textContent = 'Toʻlov hozircha mavjud emas. Toʻlov usullari va shartlari qabul boshlanishiga qadar shu yerda paydo boʻladi.';
-    var payFaq = $('[data-i18n="b17.a7"]');
-    if (payFaq) payFaq.textContent = 'Karta bilan va boʻlib toʻlash qabul boshlanishiga qadar ochiladi. Boʻlib toʻlash shartlarini rasmiylashtirishdan oldin bilib olasiz.';
-  }
-  showPaymentAvailability();
-
   /* ---------- аналитика: события в window.dataLayer (и в Метрику, если она подключена) ---------- */
   window.dataLayer = window.dataLayer || [];
   function track(event, params) {
@@ -104,16 +89,10 @@
       return url.toString();
     } catch (e) { return u; }
   }
-  /* ---------- 23.11 (Василий): заявка с тарифа — личка Никиты в Telegram с готовым текстом ---------- */
-  // Текст: тариф + хэштеги (#sayt, тариф, utm_content из бота — например #dars2). По хэштегу заявки ищутся в чатах.
-  var LEAD = { tg: 'npopko_dev', tariffs: { base: 'Bazaviy', pro: 'Pro', mentor: 'Mentorlik' } };
-  function leadSrc() { return (attrib.utm_content || attrib.ref || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 30); }
-  function leadUrl(tariff) {
-    var tags = ['#sayt', '#' + tariff], src = leadSrc();
-    if (src && /^[A-Za-z]/.test(src)) tags.push('#' + src);
-    var msg = 'Assalomu alaykum! Saytdan yozyapman. «' + (LEAD.tariffs[tariff] || tariff) + '» tarifi haqida batafsil bilmoqchiman.\n' + tags.join(' ');
-    return 'https://t.me/' + LEAD.tg + '?text=' + encodeURIComponent(msg);
-  }
+  /* ---------- 11.12.2026: кнопка оплаты — бот @uz_ai_school_bot (платёжную ссылку создаёт он) ---------- */
+  var LEAD = { bot: 'uz_ai_school_bot' };
+  function leadSrc() { return (attrib.utm_content || attrib.ref || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 30); }
+  function leadUrl(tariff) { return 'https://t.me/' + LEAD.bot + '?start=v1_site_kurs_' + tariff + '_' + (leadSrc() || 'na'); }
   $$('[data-lead]').forEach(function (a) { a.href = leadUrl(a.getAttribute('data-lead')); });
   /* ---------- медали из бота (?m=0…9): достижения за уроки и задания ---------- */
   var medals = null, mq = qs.get('m');
@@ -128,32 +107,14 @@
     if (u) { a.href = /^https?:/.test(u) ? withAttrib(u) : u; if (/^https?:/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } }
     else if (key === 'offer' || key === 'privacy' || key === 'manager') a.hidden = true;
   });
-  function syncPaymentLinks(state) {
-    var special = state === 'live' || state === 'none';
-    ['base', 'pro', 'mentor'].forEach(function (tariff) {
-      var key = 'pay_' + tariff;
-      var url = special ? SPECIAL_PAY[key] : '';
-      LINKS[key] = url;
-      $$('[data-link="' + key + '"]').forEach(function (a) {
-        a.href = url ? withAttrib(url) : '#tariffs';
-        if (url) { a.target = '_blank'; a.rel = 'noopener'; }
-        else { a.removeAttribute('target'); a.removeAttribute('rel'); }
-      });
-    });
-  }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-track]'); if (!a) return;
     var kind = a.getAttribute('data-track'), place = a.getAttribute('data-place') || '';
-    if (kind === 'tariff') {
-      var t = a.getAttribute('data-tariff');
-      track('tariff_click', { tariff: t, medals: medals }); if (LINKS['pay_' + t]) track('pay_click', { tariff: t, medals: medals });
-    }
-    else if (kind === 'lead') {
+    if (kind === 'lead') {
       track('lead_click', { tariff: a.getAttribute('data-tariff'), src: leadSrc(), medals: medals });
       botEvent('site_lead_click', { tariff: a.getAttribute('data-tariff') });
     }
     else if (kind === 'manager') track('manager_click', { place: place, linked: !!LINKS.manager });
-    else if (kind === 'installment') track('installment_click', { tariff: installmentTariff, place: place });
     else {
       track('cta_click', { place: place });
     }
@@ -182,10 +143,9 @@
       });
     });
     doc.lang = lang;
-    showPaymentAvailability();
     $$('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang)); });
     store.set('lang', lang);
-    calc(); counter(); tick();
+    calc(); counter();
     requestAnimationFrame(layoutScreens);
   }
   if (!UZ) $$('.lang').forEach(function (g) { g.hidden = true; });
@@ -297,31 +257,6 @@
     window.addEventListener('scroll', updDock, { passive: true }); updDock();
   }
 
-  /* ---------- таймер спеццены: только по дедлайну из ссылки бота (?deadline=<unix>), без перезапусков ---------- */
-  // Нет дедлайна → плашки «Новая цена» и таймера нет, только цены. После нуля начинается следующее ценовое окно. Медали цену не меняют.
-  var deadline = 0, dq = qs.get('deadline') || qs.get('t');
-  if (dq && /^\d{9,13}$/.test(dq)) { deadline = +dq < 1e12 ? +dq * 1000 : +dq; store.set('offer_deadline', String(deadline)); }
-  else deadline = +store.get('offer_deadline') || 0;
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-  // три ступени цены урока 4: live — спеццена до deadline; viewers — «цена для зрителей урока» ещё 24 ч (свой таймер);
-  // regular — обычная цена, без таймера. Перезапуска нет: каждая ступень честно кончается. Цены — prices.json.
-  var DAY = 864e5, lastState = '';
-  function stageNow() { var n = Date.now(); return !deadline ? 'none' : n < deadline ? 'live' : n < deadline + DAY ? 'viewers' : 'regular'; }
-  function tick() {
-    var state = stageNow();
-    doc.classList.toggle('has-deadline', state === 'live');
-    doc.classList.toggle('deadline-over', state === 'viewers' || state === 'regular');
-    doc.classList.toggle('stage-viewers', state === 'viewers');
-    doc.classList.toggle('stage-regular', state === 'regular');
-    if (state !== lastState) { syncPaymentLinks(state); lastState = state; track('offer_timer', { state: state }); }
-    if (state !== 'live' && state !== 'viewers') return;
-    var end = state === 'live' ? deadline : deadline + DAY;
-    var s = Math.max(0, Math.floor((end - Date.now()) / 1000)), h = Math.floor(s / 3600);
-    var txt = (h < 100 ? pad(h) : h) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60);
-    $$('[data-timer]').forEach(function (el) { el.textContent = txt; });
-  }
-  tick(); setInterval(tick, 1000);
-
   /* ---------- калькулятор дохода (блок 6): цены — нижние границы канона, курс 12 000 (правка Асилбека 09.11) ---------- */
   var RATE = 12000, calcTimer;
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -346,47 +281,6 @@
   /* ---------- блок 5: выбор одного скилла ---------- */
   $$('.skill').forEach(function (s) {
     s.addEventListener('click', function () { $$('.skill').forEach(function (o) { o.classList.toggle('on', o === s); o.setAttribute('aria-pressed', String(o === s)); }); track('skill_pick', { skill: ($('.skill-n', s) || s).textContent.trim() }); });
-  });
-
-  /* ---------- вкладки оплаты ---------- */
-  $$('[role=tablist]').forEach(function (tl) {
-    var tabs = $$('[role=tab]', tl);
-    tabs.forEach(function (t) {
-      t.addEventListener('click', function () {
-        tabs.forEach(function (o) { var on = o === t; o.setAttribute('aria-selected', String(on)); var p = document.getElementById(o.getAttribute('aria-controls')); if (p) p.hidden = !on; });
-        track('pay_tab', { tab: t.id });
-      });
-    });
-  });
-  $$('[data-pay-method]').forEach(function (a) {
-    a.addEventListener('click', function () {
-      installmentTariff = a.getAttribute('data-installment-tariff') || null;
-      var tab = document.getElementById(a.getAttribute('data-pay-method') === 'parts' ? 'tab-parts' : 'tab-card');
-      if (tab) tab.click();
-    });
-  });
-  $$('[data-pay-carousel]').forEach(function (carousel) {
-    var rail = $('.pay-carousel-track', carousel);
-    var items = $$('li', rail);
-    var prev = $('[data-carousel-prev]', carousel), next = $('[data-carousel-next]', carousel);
-    function update() {
-      prev.disabled = rail.scrollLeft <= 2;
-      next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
-    }
-    function move(direction) {
-      var first = items[0]; if (!first) return;
-      var gap = parseFloat(getComputedStyle(rail).columnGap) || 16;
-      rail.scrollBy({ left: direction * (first.getBoundingClientRect().width + gap), behavior: 'smooth' });
-    }
-    prev.addEventListener('click', function () { move(-1); });
-    next.addEventListener('click', function () { move(1); });
-    rail.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    if (window.ResizeObserver) new ResizeObserver(update).observe(rail);
-    $$('[role=tab]').forEach(function (tab) {
-      tab.addEventListener('click', function () { requestAnimationFrame(update); });
-    });
-    update();
   });
 
   var acted = false; ['pointerdown', 'keydown', 'touchstart'].forEach(function (t) { document.addEventListener(t, function () { acted = true; }, { passive: true, once: true }); });
@@ -463,70 +357,8 @@
   // 28.10: узбекский — основной язык. Русский — по ?lang=ru или после выбора RU (выбор хранится в localStorage «lang»)
   applyLang('uz'); // 17.11: только узбекский, ?lang=ru и сохранённый выбор не действуют
   botEvent('site_view');
-  track('page_view', { ref: attrib.ref || '', uid: attrib.uid || '', utm_source: attrib.utm_source || '', has_deadline: !!deadline, medals: medals === null ? '' : medals });
+  track('page_view', { ref: attrib.ref || '', uid: attrib.uid || '', utm_source: attrib.utm_source || '', medals: medals === null ? '' : medals });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutScreens);
   window.addEventListener('load', layoutScreens);
   layoutScreens();
-})();
-
-/* 26.10: рассрочка по шагам — выбор тарифа, сумма по текущей ступени цены (классы stage-* ставит таймер), копирование */
-(function () {
-  function stage() { var c = document.documentElement.classList; return c.contains('stage-regular') ? 'regular' : c.contains('stage-viewers') ? 'viewers' : 'special'; }
-  function sync() {
-    var on = document.querySelector('.ak-tf.on'); if (!on) return;
-    var v = on.getAttribute('data-' + stage());
-    document.querySelectorAll('[data-amount]').forEach(function (el) { if (v && el.textContent !== v) el.textContent = v; });
-  }
-  document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('.ak-tf');
-    if (t) { document.querySelectorAll('.ak-tf').forEach(function (b) { var me = b === t; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me ? 'true' : 'false'); }); sync(); }
-  });
-  sync(); setInterval(sync, 30000);
-  function fallback(text) { var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); }
-  function copy(text, done) {
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
-    else { fallback(text); done(); }
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.ak-copy'); if (!b) return;
-    sync(); var v = b.parentNode.querySelector('.ak-v'); if (!v) return;
-    // 28.10: в кнопке значок и две подписи (data-i18n) — переключаем классом, текст не трогаем
-    copy(v.textContent.trim(), function () { b.classList.add('ok'); clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('ok'); }, 1500); });
-  });
-})();
-
-/* 26.10: окно «Рассрочка по шагам» — открывается кнопками «Взять в рассрочку» с выбранным тарифом и ссылкой #rassrochka */
-(function () {
-  var m = document.getElementById('ak-modal'); if (!m) return;
-  function pick(t) { var b = m.querySelector('.ak-tf[data-tf="' + t + '"]'); if (b) b.click(); }
-  function open(t) { if (t) pick(t); m.hidden = false; document.body.style.overflow = 'hidden'; var body = m.querySelector('.akm-body'); if (body) body.scrollTop = 0; var c = m.querySelector('.akm-close'); c && c.focus(); }
-  function close() { if (m.hidden) return; m.hidden = true; document.body.style.overflow = ''; if (location.hash === '#rassrochka') history.replaceState(null, '', location.pathname + location.search); }
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('[data-ak-open],[data-pay-method="parts"]');
-    if (a) { e.preventDefault(); open(a.getAttribute('data-installment-tariff')); return; }
-    if (e.target === m || (e.target.closest && e.target.closest('[data-ak-close]'))) close();
-    else if (e.target.closest && e.target.closest('a[href="#privacy"]')) close();   // ссылка на политику в подвале — окно закрываем
-  }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-  if (location.hash === '#rassrochka') open(new URLSearchParams(location.search).get('tariff'));
-})();
-
-/* 28.10: галочка «Согласен с политикой…» под кнопками оплаты (тарифы и окно рассрочки). Снята — кнопка оплаты неактивна. */
-(function () {
-  function target(box) { var card = box.closest('.tcard, .ak-b'); return card && card.querySelector('.tc-btn, .pay-parts-cta'); }
-  function sync(box) {
-    var a = target(box); if (!a) return;
-    var off = !box.checked;
-    a.classList.toggle('is-off', off);
-    if (off) { a.setAttribute('aria-disabled', 'true'); a.setAttribute('tabindex', '-1'); }
-    else { a.removeAttribute('aria-disabled'); a.removeAttribute('tabindex'); }
-  }
-  function all() { Array.prototype.forEach.call(document.querySelectorAll('[data-consent]'), sync); }
-  document.addEventListener('change', function (e) { if (e.target.matches && e.target.matches('[data-consent]')) sync(e.target); });
-  window.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('[aria-disabled="true"]');
-    if (a) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
-  window.addEventListener('pageshow', all);
-  all();
 })();

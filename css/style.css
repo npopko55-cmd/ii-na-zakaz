@@ -1540,3 +1540,8 @@ html:not(.from-bot) .only-bot{display:none!important}
 .ak-after-t{margin:0;font-weight:800;font-size:17px;color:#fff}
 .ak-after-d{margin:3px 0 0;font-size:15px;line-height:1.42;color:#f1e9f0}
 @media(max-width:767px){.ak-step .pay-parts-cta{display:flex;width:100%}.ak-step .pay-parts-cta .btn-label{flex:1;text-align:center}}
+
+/* 11.12.2026: один курс «Про» вместо трёх тарифов */
+.t-cards--one{grid-template-columns:minmax(0,620px);justify-content:center}
+.tc-full{margin:10px 0 0;font:500 clamp(14px,13.4px + .2vw,16px)/1.4 var(--f-text);color:var(--text-2)}
+.tc-guar{margin:22px 0 0;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,90,156,.45);font:600 clamp(14px,13.4px + .2vw,16px)/1.45 var(--f-text);color:#fff}
